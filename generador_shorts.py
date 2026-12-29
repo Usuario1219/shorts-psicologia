@@ -6,7 +6,7 @@ import sys
 import requests
 from faster_whisper import WhisperModel
 
-PEXELS_API_KEY = os.environ.get("PEXELS_API_KEY", "").strip()
+PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
 VOZ = os.environ.get("VOZ_TTS", "es-ES-AlvaroNeural")
 CARPETA_SALIDA = os.environ.get("CARPETA_SALIDA", "salida")
 RUTA_MUSICA = os.environ.get("RUTA_MUSICA", "")  # Opcional: ruta a un MP3 sin copyright
@@ -87,37 +87,69 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             )
 
 
-def descargar_clip_pexels(consulta, destino, usados):
-    headers = {"Authorization": PEXELS_API_KEY}
-    for termino in [consulta, "city night walking", "person thinking"]:
+def es_vertical(video_item):
+    variantes = video_item.get("videos", {})
+    for calidad in ("large", "medium", "small"):
+        info = variantes.get(calidad, {})
+        w = info.get("width") or 0
+        h = info.get("height") or 0
+        if w > 0 and h > 0:
+            return h >= w
+    return False
+
+
+def descargar_clip_pixabay(consulta, destino, usados):
+    palabras_consulta = consulta.strip().split()
+    terminos = [consulta]
+    if len(palabras_consulta) > 2:
+        terminos.append(" ".join(palabras_consulta[:2]))
+    terminos.extend(["city night", "thinking", "money", "abstract"])
+
+    headers = {"User-Agent": "Mozilla/5.0"}
+
+    for termino in terminos:
         r = requests.get(
-            "https://api.pexels.com/videos/search",
+            "https://pixabay.com/api/videos/",
+            params={
+                "key": PIXABAY_API_KEY,
+                "q": termino,
+                "video_type": "all",
+                "per_page": 20,
+                "safesearch": "true",
+            },
             headers=headers,
-            params={"query": termino, "orientation": "portrait", "per_page": 6},
             timeout=20,
         )
         r.raise_for_status()
-        videos = r.json().get("videos", [])
+        videos = r.json().get("hits", [])
+        videos.sort(key=lambda v: 0 if es_vertical(v) else 1)
+
         for v in videos:
             if v["id"] in usados:
                 continue
-            archivos = [
-                f for f in v.get("video_files", [])
-                if f.get("file_type") == "video/mp4"
-                and (f.get("height") or 0) >= (f.get("width") or 0)
-            ]
-            if not archivos:
+            variantes = v.get("videos", {})
+            elegido = None
+            for calidad in ("large", "medium", "small"):
+                info = variantes.get(calidad, {})
+                if info.get("url") and (info.get("size") or 0) < 60_000_000:
+                    elegido = info["url"]
+                    break
+            if not elegido:
+                for calidad in ("medium", "small", "large"):
+                    info = variantes.get(calidad, {})
+                    if info.get("url"):
+                        elegido = info["url"]
+                        break
+            if not elegido:
                 continue
-            # Priorizar HD vertical ligero (720p-1080p) para ir rápido
-            archivos.sort(key=lambda x: abs((x.get("width") or 0) - 720))
-            enlace = archivos[0]["link"]
-            with requests.get(enlace, stream=True, timeout=40) as resp:
+            with requests.get(elegido, stream=True, headers=headers, timeout=45) as resp:
                 resp.raise_for_status()
                 with open(destino, "wb") as out:
                     shutil.copyfileobj(resp.raw, out)
             usados.add(v["id"])
             return True
-    raise RuntimeError(f"No se encontró clip en Pexels para: {consulta}")
+
+    raise RuntimeError(f"No se encontró clip en Pixabay para: {consulta}")
 
 
 def producir_video(item):
@@ -155,7 +187,7 @@ def producir_video(item):
             print(f"  -> Descargando clip {i + 1}/{len(escenas)}: '{consulta}'")
             bruto = os.path.join(tmp_dir, f"raw_{i}.mp4")
             norm = os.path.join(tmp_dir, f"norm_{i}.mp4")
-            descargar_clip_pexels(consulta, bruto, usados)
+            descargar_clip_pixabay(consulta, bruto, usados)
             ejecutar([
                 "ffmpeg", "-y", "-loglevel", "error",
                 "-stream_loop", "-1", "-i", bruto,
@@ -207,8 +239,8 @@ def producir_video(item):
 
 
 def main():
-    if not PEXELS_API_KEY:
-        print("ERROR: Falta definir la variable de entorno PEXELS_API_KEY.")
+    if not PIXABAY_API_KEY:
+        print("ERROR: Falta definir la variable de entorno PIXABAY_API_KEY.")
         sys.exit(1)
 
     with open("guiones.json", "r", encoding="utf-8") as f:

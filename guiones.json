@@ -1,0 +1,15 @@
+[
+  {
+    "id": "001_efecto_senuelo",
+    "titulo": "Por qué siempre acabas comprando el tamaño grande",
+    "texto": "¿Alguna vez has ido al cine a por palomitas pequeñas y has salido con el cubo gigante? No es falta de autocontrol, es el efecto señuelo. Imagina tres precios: pequeño por tres euros, mediano por seis con cincuenta y grande por siete euros. Casi nadie compra el mediano, y los cines lo saben. Esa opción intermedia no está ahí para venderse; su único trabajo es hacerte sentir que el grande es una ganga porque solo cuesta cincuenta céntimos más. Cuando tu cerebro compara solo dos opciones, duda. Pero en cuanto meten un tercer precio mal puesto, te empujan directo a gastar más creyendo que has sido tú el listo. La próxima vez que veas tres tarifas en una tienda o en una suscripción, tapa la del medio y pregúntate si realmente necesitas la más cara. ¿Cuántas veces crees que has caído en este truco?",
+    "escenas_en": [
+      "cinema popcorn bucket",
+      "person shopping supermarket confused",
+      "paying with credit card",
+      "coffee shop menu prices",
+      "person thinking window city",
+      "counting money wallet"
+    ]
+  }
+]

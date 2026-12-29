@@ -1,0 +1,18 @@
+# Vídeos, audios y carpetas temporales (no deben subirse a GitHub)
+*.mp4
+*.mp3
+*.wav
+*.mov
+escenas/
+salida/
+tmp_*/
+fuentes/
+__pycache__/
+*.pyc
+
+# Claves y archivos privados (NUNCA subir a GitHub)
+.env
+*.env
+*secret*
+*clave*
+*PRIVADA*

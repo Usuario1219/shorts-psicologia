@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import numpy as np
 import requests
 from faster_whisper import WhisperModel
 
@@ -40,10 +41,25 @@ def formato_tiempo_ass(segundos):
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
+def cargar_audio_16k(ruta_audio):
+    res = subprocess.run(
+        [
+            "ffmpeg", "-nostdin", "-threads", "0",
+            "-i", ruta_audio,
+            "-f", "f32le", "-ac", "1", "-acodec", "pcm_f32le", "-ar", "16000",
+            "-",
+        ],
+        capture_output=True,
+        check=True,
+    )
+    return np.frombuffer(res.stdout, dtype=np.float32).copy()
+
+
 def generar_subtitulos_ass(ruta_audio, ruta_ass):
     print("  -> Generando subtítulos palabra por palabra con faster-whisper...")
     modelo = WhisperModel("small", device="cpu", compute_type="int8")
-    segmentos, _ = modelo.transcribe(ruta_audio, language="es", word_timestamps=True)
+    audio_16k = cargar_audio_16k(ruta_audio)
+    segmentos, _ = modelo.transcribe(audio_16k, language="es", word_timestamps=True)
 
     palabras = []
     for seg in segmentos:
@@ -145,7 +161,9 @@ def descargar_clip_pixabay(consulta, destino, usados):
             with requests.get(elegido, stream=True, headers=headers, timeout=45) as resp:
                 resp.raise_for_status()
                 with open(destino, "wb") as out:
-                    shutil.copyfileobj(resp.raw, out)
+                    for chunk in resp.iter_content(chunk_size=262144):
+                        if chunk:
+                            out.write(chunk)
             usados.add(v["id"])
             return True
 
